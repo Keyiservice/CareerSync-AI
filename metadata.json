@@ -1,0 +1,5 @@
+{
+  "name": "CareerSync AI",
+  "description": "An AI-powered career assistant that analyzes your resume against job descriptions to provide gap analysis, tailored resumes, and interview prep.",
+  "requestFramePermissions": []
+}
