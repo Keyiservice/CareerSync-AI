@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { InputPanel } from './components/InputPanel';
 import { ResultsPanel } from './components/ResultsPanel';
 import { analyzeJobMatch } from './services/geminiService';
-import { AppStatus, AnalysisResult, PLACEHOLDER_RESUME, PLACEHOLDER_JOB, Language } from './types';
+import { AppStatus, AnalysisResult, PLACEHOLDER_RESUME_EN, PLACEHOLDER_JOB_EN, PLACEHOLDER_RESUME_ZH, PLACEHOLDER_JOB_ZH, Language } from './types';
 
 const translations = {
   en: {
@@ -29,11 +29,15 @@ const translations = {
 
 const App: React.FC = () => {
   const [status, setStatus] = useState<AppStatus>(AppStatus.IDLE);
-  const [resumeText, setResumeText] = useState<string>(PLACEHOLDER_RESUME);
-  const [jobDescription, setJobDescription] = useState<string>(PLACEHOLDER_JOB);
+  // Default to Chinese ('zh')
+  const [language, setLanguage] = useState<Language>('zh');
+  
+  // Set initial state based on default language
+  const [resumeText, setResumeText] = useState<string>(PLACEHOLDER_RESUME_ZH);
+  const [jobDescription, setJobDescription] = useState<string>(PLACEHOLDER_JOB_ZH);
+  
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [language, setLanguage] = useState<Language>('en');
 
   const t = translations[language];
 
@@ -58,7 +62,10 @@ const App: React.FC = () => {
   };
 
   const toggleLanguage = () => {
-    setLanguage(prev => prev === 'en' ? 'zh' : 'en');
+    const newLang = language === 'en' ? 'zh' : 'en';
+    setLanguage(newLang);
+    // Optional: Switch placeholders if the user hasn't modified them much (simple heuristic or just don't switch)
+    // For now, we preserve the user's text when switching languages
   };
 
   return (

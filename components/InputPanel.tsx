@@ -131,7 +131,7 @@ export const InputPanel: React.FC<InputPanelProps> = ({ resume, setResume, jobDe
 
       if (!htmlText || htmlText.length < 50) throw new Error('Content too short or empty');
       
-      const extractedText = await extractJobInfoFromHtml(htmlText);
+      const extractedText = await extractJobInfoFromHtml(htmlText, language);
       setJobDesc(extractedText);
       setShowUrlInput(false);
       setUrlInput('');

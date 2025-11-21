@@ -1,49 +1,64 @@
 import { GoogleGenAI, Type, Schema } from "@google/genai";
 import { AnalysisResult, Language } from "../types";
 
-const analysisSchema: Schema = {
-  type: Type.OBJECT,
-  properties: {
-    matchScore: {
-      type: Type.NUMBER,
-      description: "A score from 0 to 100 indicating how well the candidate matches the job.",
-    },
-    summary: {
-      type: Type.STRING,
-      description: "A concise executive summary of the match.",
-    },
-    strengths: {
-      type: Type.ARRAY,
-      items: { type: Type.STRING },
-      description: "List of key strengths the candidate possesses relevant to this job.",
-    },
-    gaps: {
-      type: Type.ARRAY,
-      items: { type: Type.STRING },
-      description: "List of missing skills or experience gaps tailored to the job description.",
-    },
-    tailoredResume: {
-      type: Type.STRING,
-      description: "A full markdown version of the resume, rewritten to highlight relevant experience and keywords for this specific job. Maintain truthfulness but optimize phrasing.",
-    },
-    interviewPrep: {
-      type: Type.ARRAY,
-      items: {
-        type: Type.OBJECT,
-        properties: {
-          question: { type: Type.STRING },
-          tip: { type: Type.STRING },
-          idealAnswerKeyPoints: {
-            type: Type.ARRAY,
-            items: { type: Type.STRING },
-          },
-        },
-        required: ["question", "tip", "idealAnswerKeyPoints"],
+const getAnalysisSchema = (language: Language): Schema => {
+  const isZh = language === 'zh';
+  return {
+    type: Type.OBJECT,
+    properties: {
+      matchScore: {
+        type: Type.NUMBER,
+        description: isZh 
+          ? "0到100的分数，表示候选人与职位的匹配程度。" 
+          : "A score from 0 to 100 indicating how well the candidate matches the job.",
       },
-      description: "List of 3-5 potential interview questions with tips and key answer points.",
+      summary: {
+        type: Type.STRING,
+        description: isZh 
+          ? "匹配情况的简要执行摘要（使用中文）。" 
+          : "A concise executive summary of the match.",
+      },
+      strengths: {
+        type: Type.ARRAY,
+        items: { type: Type.STRING },
+        description: isZh 
+          ? "候选人针对该职位拥有的核心优势列表（使用中文）。" 
+          : "List of key strengths the candidate possesses relevant to this job.",
+      },
+      gaps: {
+        type: Type.ARRAY,
+        items: { type: Type.STRING },
+        description: isZh 
+          ? "针对职位描述的技能缺失或经验差距列表（使用中文）。" 
+          : "List of missing skills or experience gaps tailored to the job description.",
+      },
+      tailoredResume: {
+        type: Type.STRING,
+        description: isZh 
+          ? "完整的简历重写版本（Markdown格式），突出该职位的相关经验。保持真实性但优化措辞。如果原内容是英文，请翻译成中文。" 
+          : "A full markdown version of the resume, rewritten to highlight relevant experience and keywords for this specific job. Maintain truthfulness but optimize phrasing.",
+      },
+      interviewPrep: {
+        type: Type.ARRAY,
+        items: {
+          type: Type.OBJECT,
+          properties: {
+            question: { type: Type.STRING },
+            tip: { type: Type.STRING },
+            idealAnswerKeyPoints: {
+              type: Type.ARRAY,
+              items: { type: Type.STRING },
+            },
+          },
+          required: ["question", "tip", "idealAnswerKeyPoints"],
+        },
+        description: isZh 
+          ? "3-5个潜在面试问题列表，包含提示和关键回答要点（使用中文）。" 
+          : "List of 3-5 potential interview questions with tips and key answer points.",
+      },
     },
-  },
-  required: ["matchScore", "summary", "strengths", "gaps", "tailoredResume", "interviewPrep"],
+    required: ["matchScore", "summary", "strengths", "gaps", "tailoredResume", "interviewPrep"],
+  };
 };
 
 export const analyzeJobMatch = async (
@@ -74,10 +89,10 @@ export const analyzeJobMatch = async (
       ${jobDescription}
       ---
       
-      请完成以下任务，并严格**仅使用简体中文**输出所有结果（即使简历或职位是英文的，也请翻译并分析）：
+      请完成以下任务，并严格**全称使用简体中文**输出所有结果：
       
       1. **差距分析**：深入分析候选人为何适合或不适合该职位，识别核心差距。
-      2. **简历重写**：根据职位描述的关键词，重写简历（Markdown格式）。请优化措辞以突出相关经验。如果原简历是英文，**请翻译成中文**并优化。
+      2. **简历重写**：根据职位描述的关键词，重写简历（Markdown格式）。请优化措辞以突出相关经验。即使原简历或JD是英文，也必须**翻译成中文**并输出。
       3. **面试准备**：根据候选人的薄弱环节或职位的高要求，生成3-5个高难度面试问题，并提供回答技巧和关键点。
       
       输出必须符合 JSON Schema 格式。
@@ -108,7 +123,7 @@ export const analyzeJobMatch = async (
       contents: prompt,
       config: {
         responseMimeType: "application/json",
-        responseSchema: analysisSchema,
+        responseSchema: getAnalysisSchema(language),
         temperature: 0.4,
       },
     });
@@ -148,7 +163,7 @@ export const extractTextFromPdf = async (base64Data: string): Promise<string> =>
   return response.text || "";
 };
 
-export const extractJobInfoFromHtml = async (htmlContent: string): Promise<string> => {
+export const extractJobInfoFromHtml = async (htmlContent: string, language: Language = 'en'): Promise<string> => {
   const apiKey = process.env.API_KEY;
   if (!apiKey) throw new Error("API Key is missing");
   const ai = new GoogleGenAI({ apiKey });
@@ -158,11 +173,15 @@ export const extractJobInfoFromHtml = async (htmlContent: string): Promise<strin
     ? htmlContent.substring(0, 300000) 
     : htmlContent;
   
+  const systemPrompt = language === 'zh' 
+    ? "你是一个网页解析助手。请分析以下招聘网页的 HTML 内容。只提取【职位描述】、【岗位职责】和【任职要求】。忽略导航、页脚、脚本和侧边栏广告。输出干净的纯文本。如果原文包含英文，请将其翻译为简体中文，保留专业术语（如 React, Java 等）。"
+    : "You are a parser. Analyze the following HTML content from a job posting webpage. Extract only the Job Description, Responsibilities, and Requirements. Ignore navigation, footers, scripts, and sidebar ads. Output clean plain text.";
+
   const response = await ai.models.generateContent({
     model: "gemini-2.5-flash",
     contents: {
       parts: [
-        { text: "You are a parser. Analyze the following HTML content from a job posting webpage. Extract only the Job Description, Responsibilities, and Requirements. Ignore navigation, footers, scripts, and sidebar ads. If the text is in Chinese, keep it in Chinese. Output clean plain text." },
+        { text: systemPrompt },
         { text: truncatedHtml }
       ]
     }
